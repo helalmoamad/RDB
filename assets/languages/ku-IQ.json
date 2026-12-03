@@ -942,5 +942,11 @@
   "third_party_keyboard_warning_1": "تەختەکلیلەکانی لایەنی سێیەم لەوانەیە دەستەواژەی چاککردنەوە (Seed Phrase) یان کلیلی تایبەتت بۆ هەور بەرز بکەنەوە بەبێ زانینت، کە لەوانەیە ببێتە هۆی لەدەستدانی سامانەکانت.",
   "third_party_keyboard_warning_2": "تکایە بگۆڕە بۆ تەختەکلیلی بنەڕەتی بۆ بەردەوامبوون.",
   "third_party_keyboard_switch_now": "ئێستا بگۆڕە",
-  "third_party_keyboard_ignore": "پشتگوێخستن"
+  "third_party_keyboard_ignore": "پشتگوێخستن",
+  "face_verify_light_checking": "پشکنینی ڕووناکی…",
+  "face_verify_light_too_dark": "زۆر تاریکە — بڕۆ بۆ شوێنێکی ڕووناکتر",
+  "face_verify_light_too_bright": "زۆر ڕووناکە — لە ڕووناکی ڕاستەوخۆ دووربکەوە",
+  "face_verify_light_backlit": "ڕووناکی لە پشتتەوەیە — ئاڕاستەکەت بگۆڕە",
+  "face_verify_light_too_blurry": "ناڕوونە — مۆبایلەکە جێگیر بکە",
+  "face_verify_framing": "ڕووت بخەرە ناو بازنەکە و جێگیری بکە"
 }

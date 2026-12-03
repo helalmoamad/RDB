@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+
 // ignore: depend_on_referenced_packages
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
@@ -35,6 +37,9 @@ import 'package:rdb/features/authentication/domain/use_cases/send_otp_usecase.da
 import 'package:rdb/features/authentication/domain/use_cases/update_user_profile_usecase.dart';
 
 import 'package:rdb/features/authentication/domain/use_cases/verify_otp_signin_usecase.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:rdb/features/authentication/data/data_sources/face_liveness_channel.dart';
+import 'package:rdb/service/language_service.dart';
 import 'package:rdb/features/authentication/data/models/reset_passcode_models.dart';
 import 'package:rdb/features/authentication/domain/use_cases/reset_passcode_usecases.dart';
 import '../../../../common/helper/show_message.dart';
@@ -80,6 +85,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.resetCompleteUseCase,
     this.reverifyFaceVerifyUseCase,
     this.reverifyFaceStartUseCase,
+    this.reverifyFaceCredentialsUseCase,
     this.sendFcmUseCase,
     // this.verifyOtpSignUpUseCase,
   ) : super(const AuthState()) {
@@ -169,6 +175,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final ResetCompleteUseCase resetCompleteUseCase;
   final ReverifyFaceVerifyUseCase reverifyFaceVerifyUseCase;
   final ReverifyFaceStartUseCase reverifyFaceStartUseCase;
+  final ReverifyFaceCredentialsUseCase reverifyFaceCredentialsUseCase;
+
+  /// كاشف AWS Liveness الأصلي. بلا تبعيات ولا حالة، ويغلّف `MethodChannel`
+  /// ثابتة — فيُنشأ هنا مباشرةً بدل تسجيله في الـ DI.
+  final FaceLivenessChannel _faceLiveness = FaceLivenessChannel();
   final SendFcmUseCase sendFcmUseCase;
 
   final SendOtpUseCase sendOtpUseCase;
@@ -395,7 +406,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         final response = await completeSessionUsecase(
           CompleteSessionParams(sessionToken: isVerified.sessionToken),
         );
-        response.fold((l) {}, (r) {
+        await response.fold((l) async {}, (r) async {
           try {
             _prefsRepository.setUserId(r.user!.id.toString());
 
@@ -408,9 +419,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             _prefsRepository.setMemberSince(
               (r.user?.createdAt ?? '').toString(),
             );
-            _prefsRepository.setWalletToken(r.accessToken!.token!);
+            // ⚠️ `await` إلزامي هنا: `setWalletToken` يكتب في الـ Keystore
+            // ثم **يحدّث الكاش في آخر سطر**، و`walletToken` getter يقرأ الكاش
+            // وحده. بلا انتظار، أي طلب لاحق يجد الكاش فارغًا فلا تُكتب ترويسة
+            // `Authorization` ويردّ الخادم `{"reason":"missing_token"}` —
+            // وهو ما كان يحدث مع `sessions/passkey/list` بعد الدخول.
+            await _prefsRepository.setWalletToken(r.accessToken!.token!);
+            await _prefsRepository.setWalletRefreshToken(
+              r.refreshToken?.token ?? "",
+            );
             _prefsRepository.setWalletTokenExpiresAt(r.accessToken?.expiresAt);
-            _prefsRepository.setWalletRefreshToken(r.refreshToken?.token ?? "");
             _prefsRepository.setSessionToken(r.sessionToken ?? "");
 
             _prefsRepository.setTokenExpired(false);
@@ -442,9 +460,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
               verifyPasscodeStatus: VerifyPasscodeStatus.success,
             ),
           );
-          Future.delayed(const Duration(seconds: 1), () {
-            add(GetPasskeyListEvent());
-          });
+          // كان هنا `Future.delayed(1s)` — رهانٌ على أن كتابة التوكن تنتهي
+          // خلال ثانية. تفشل على جهاز بطيء أو عند أوّل كتابة في الـ Keystore.
+          // التوكن صار منتظَرًا أعلاه، فالطلب يخرج الآن بترويسة مضمونة.
+          add(GetPasskeyListEvent());
         });
       },
     );
@@ -633,7 +652,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           ErrorManager.resetRetry('VerifyOtpSignInEvent');
           try {
             _prefsRepository.setUserId(r.user!.id.toString());
-            _prefsRepository.setPasscode('true');
+            // ⚠️ **ثغرة أمنية إن لم تُنتظر.** هذه علامة «الحساب له رمز مرور»
+            // يقرأها التوجيه كـ `isPinSet`. والكتابة تمرّ بالـ Keystore ثم
+            // تحدّث الكاش في آخر سطر؛ فإن قرأها التوجيه قبل اكتمالها وجدها
+            // فارغة فأرسل المستخدم إلى **تعيين رمز جديد** بدل التحقّق —
+            // أي ضبط رمز مرور لحساب قائم باجتياز OTP وحده.
+            await _prefsRepository.setPasscode('true');
 
             _prefsRepository.setUserName(
               "${r.user?.firstName ?? ''} ${r.user?.lastName ?? ''}",
@@ -668,8 +692,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             ////////////////////////
             // ignore: empty_catches
           } catch (error) {}
-          _prefsRepository.setstepToken(r.stepToken ?? "");
-          await Future.delayed(const Duration(seconds: 1), () {});
+          // `await` إلزامي: الكتابة تمرّ بالـ Keystore ثم **تحدّث الكاش في آخر
+          // سطر**، و`stepToken` getter يقرأ الكاش وحده. بلا انتظار قد يقرأ أي
+          // طلب لاحق توكنًا قديمًا أو فارغًا. (كان هنا `Future.delayed(1s)` —
+          // رهان زمني لا تسلسل.)
+          await _prefsRepository.setstepToken(r.stepToken ?? "");
+          _logStepTokenExpiry(r.stepToken);
           emit(
             state.copyWith(
               verifyOtpSignInStatus: VerifyOtpSignInStatus.success,
@@ -967,6 +995,25 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         walletUser: User(),
         verifyOtpFromGuestStatus: VerifyOtpFromGuestStatus.init,
         verifyOtpSignInStatus: VerifyOtpSignInStatus.init,
+        // حالة تدفّق إعادة التعيين **تُصفَّر مع الخروج**. كانت تبقى، ومعها
+        // `faceStepToken` — برهان وجه أحادي الاستخدام — حيًّا في ذاكرة البلوك
+        // المفرد عبر تسجيل الخروج، فيرثه المستخدم التالي.
+        resetInitStatus: ResetInitStatus.init,
+        resetSendOtpStatus: ResetSendOtpStatus.init,
+        resetVerifyOtpStatus: ResetVerifyOtpStatus.init,
+        resetQuestionsStatus: ResetQuestionsStatus.init,
+        resetAnswersStatus: ResetAnswersStatus.init,
+        resetCompleteStatus: ResetCompleteStatus.init,
+        reverifyFaceStatus: ReverifyFaceStatus.init,
+        reverifyStartStatus: ReverifyStartStatus.init,
+        reverifySessionId: '',
+        resetQuestions: const [],
+        resetToken: '',
+        faceStepToken: '',
+        resetLockedUntil: '',
+        resetLockoutHours: 0,
+        resetAttemptsRemaining: 0,
+        resetError: null,
       ),
     );
     GetIt.I<PrefsRepository>().setVerifiedPhone(false);
@@ -1264,31 +1311,183 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
   }
 
+  /// يطبع **صلاحية** توكن الخطوة لا قيمته.
+  ///
+  /// 401 على `auth/reset-passcode/step/*` له سببان لا ثالث لهما عمليًا:
+  /// توكن منتهٍ، أو توكن خاطئ. هذا السطر يفصل بينهما في ثانية بدل التخمين.
+  /// آمن: `exp` و`iat` ليسا سرًّا، ولا نطبع التوقيع ولا الحمولة كاملة.
+  void _logStepTokenExpiry(String? jwt) {
+    if (!kDebugMode || jwt == null || jwt.isEmpty) return;
+    try {
+      final parts = jwt.split('.');
+      if (parts.length < 2) return;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final exp = payload['exp'];
+      if (exp is! num) return;
+      final expiresAt =
+          DateTime.fromMillisecondsSinceEpoch((exp * 1000).toInt());
+      final left = expiresAt.difference(DateTime.now());
+      debugPrint(
+        '[step-token] صالح حتى $expiresAt — يتبقّى ${left.inSeconds}s',
+      );
+    } catch (_) {
+      // توكن غير قابل للفكّ: لا يضرّ، هذا سطر تشخيصي فقط.
+    }
+  }
+
   FutureOr<void> _onReverifyFaceEvent(
     ReverifyFaceEvent event,
     Emitter<AuthState> emit,
   ) async {
     emit(state.copyWith(reverifyFaceStatus: ReverifyFaceStatus.loading));
+
+    // ───── 1) جلسة Liveness جديدة ─────
+    // جلسة لكل محاولة: §7.5 يمنع إعادة استخدام `sessionId` بعد فشل، وقراءة
+    // النتيجة بجلسة قديمة تعود بـ CREATED/EXPIRED.
+    final startRes = await reverifyFaceStartUseCase(
+      ReverifyStartParams(
+        challengeId: event.challengeId,
+        midLogin: event.midLogin,
+      ),
+    );
+    final ReverifyStartResponse? session = startRes.fold((f) {
+      debugPrint(
+        '[reverify] 1/4 start FAILED status=${f.statusCode} '
+        'code=${f.code} msg=${f.message}',
+      );
+      emit(
+        state.copyWith(
+          // نفس تصنيف verify: 401 هنا «تحدٍّ غير صالح/منتهٍ» لا انتهاء جلسة.
+          reverifyFaceStatus:
+              (f.statusCode == 410 || f.statusCode == StatusCode.unauth.code)
+              ? ReverifyFaceStatus.expired
+              : ReverifyFaceStatus.error,
+          resetError: f.message,
+        ),
+      );
+      return null;
+    }, (r) => r);
+    if (session == null) return;
+
+    final String sessionId = session.sessionId ?? '';
+    final String region = session.region ?? '';
+    debugPrint(
+      '[reverify] 1/4 start OK sessionId="$sessionId" region="$region"',
+    );
+    if (sessionId.isEmpty || region.isEmpty) {
+      // ردّ 200 لكن بلا الحقلين اللذين يحتاجهما الكاشف. الجانب الأصلي يرفضه
+      // بـ "Missing liveness session details" على أي حال، فنوقفه هنا بوضوح.
+      debugPrint(
+        '[reverify] ABORT: start returned 200 without sessionId/region — '
+        'لا يُفتح الكاشف ولا يُرسَل أي طلب لاحق',
+      );
+      emit(state.copyWith(reverifyFaceStatus: ReverifyFaceStatus.error));
+      return;
+    }
+
+    // ───── 2) الكاشف الأصلي (شاشة AWS ملء الشاشة) ─────
+    // اكتماله لا يعني النجاح — الحكم للخادم في المرحلة 3.
+    try {
+      debugPrint('[reverify] 3/4 opening the native detector…');
+      await _faceLiveness.present(
+        sessionId: sessionId,
+        region: region,
+        // الرمز الحقيقي لا المُطبَّع: `LanguageService.languageCode` يطوي
+        // 'ku' إلى 'ar'، فتظهر شاشة AWS بالعربية لمستخدم كردي.
+        languageCode: LanguageService.isKurdish
+            ? 'ku'
+            : LanguageService.languageCode,
+        credentialsProvider: () async {
+          debugPrint('[reverify] 2/4 credentials requested by the detector');
+          final c = await reverifyFaceCredentialsUseCase(
+            ReverifyCredentialsParams(
+              challengeId: event.challengeId,
+              midLogin: event.midLogin,
+            ),
+          );
+          return c.fold(
+            (f) {
+              debugPrint(
+                '[reverify] 2/4 credentials FAILED status=${f.statusCode} '
+                'code=${f.code} msg=${f.message}',
+              );
+              throw FaceLivenessException(
+                FaceLivenessErrorKind.setupFailed,
+                message: f.message,
+              );
+            },
+            (r) {
+              debugPrint(
+                '[reverify] 2/4 credentials OK complete=${r.isComplete} '
+                'expires=${r.expiration}',
+              );
+              return r;
+            },
+          );
+        },
+      );
+    } on FaceLivenessException catch (e) {
+      // للمطوّر فقط: الجانب الأصلي في حزمة المحفظة يصنّف خطأ الـ SDK بمطابقة
+      // نصّية على `toString()`، واستثناء Amplify لا يحمل نصًّا مفيدًا — فيسقط
+      // على `setupFailed` ويضيع السبب. نسجّل ما أرسلناه للكاشف ليُقارَن بسجلّ
+      // الجهاز عند التشخيص.
+      debugPrint(
+        'Liveness detector failed: kind=${e.kind} code=${e.code} '
+        'sessionId=$sessionId region=$region raw=${e.message}',
+      );
+      emit(
+        state.copyWith(
+          // `unavailable` وحده نهائي: الجانب الأصلي غير مبنيّ في هذه النسخة،
+          // فلا إعادة محاولة تنفع. الباقي (كاميرا محجوبة/بطيئة، وضع أفقي،
+          // إلغاء المستخدم) قابل لإعادة المحاولة على **نفس** التحدّي.
+          reverifyFaceStatus: e.kind == FaceLivenessErrorKind.unavailable
+              ? ReverifyFaceStatus.unavailable
+              : ReverifyFaceStatus.failed,
+          // لا نعرض نصّ الاستثناء الخام: رسالة مثل
+          // `com.amplifyframework...FaceLivenessDetectionException@2dd94a7`
+          // لا تقول للمستخدم شيئًا. نتركها فارغة لتعرض الشاشة نصّها المترجَم.
+          resetError: _humanReadable(e.message),
+        ),
+      );
+      return;
+    }
+
+    // ───── 3) حكم الخادم ─────
+    debugPrint('[reverify] 3/4 detector finished — asking the server');
     final res = await reverifyFaceVerifyUseCase(
       ReverifyFaceParams(
         challengeId: event.challengeId,
-        liveFaceImageData: event.liveFaceImageData,
+        sessionId: sessionId,
         midLogin: event.midLogin,
       ),
     );
     res.fold(
       (f) => emit(
         state.copyWith(
-          // **401 هنا لا يعني انتهاء الجلسة**: دليل الـ Worker (§2) يعرّفه بأنه
-          // "Invalid or expired re-verification challenge" — التحدّي خاطئ أو
-          // منتهٍ أو لمستخدم آخر، والعلاج تحدٍّ جديد من init كما في 410.
+          // **401 هنا لا يعني انتهاء الجلسة**: دليل الـ Worker (§10.4) يعرّفه
+          // بأنه "Invalid or expired re-verification challenge" — التحدّي خاطئ
+          // أو منتهٍ أو لمستخدم آخر، والعلاج تحدٍّ جديد من init كما في 410.
           // (لذلك لا نرفع resetSessionExpired هنا؛ فهو يُخرج المستخدم للدخول.)
+          //
+          // **`LIVENESS_SESSION_REQUIRED` (422)** (§10.4): المستأجر لا يسمح
+          // بالمسار أحادي الإطار، أي أن إعادة الالتقاط **لن تنجح أبدًا** — وهي
+          // الحلقة اللانهائية نفسها التي عولجت في `NO_ENROLLED_SELFIE`. حالة
+          // نهائية تُخرج من التدفّق بسبب، لا خطأ قابل لإعادة المحاولة.
+          // علاجها تبديل المسار إلى streaming (§10.2) أو إعادة تفعيل
+          // `allowSingleFrameFace` للمستأجر — كلاهما خارج التطبيق.
+          //
+          // نفرّق بالرمز لا بـ 422 وحده: الـ Worker يستخدم 422 أيضًا للحمولة
+          // الناقصة، وهي خطأ برمجي عندنا يبقى قابلًا لإعادة المحاولة.
+          //
+          // 502 = الـ Worker لم يصل للخادم الخلفي: قابل لإعادة المحاولة أيضًا.
           reverifyFaceStatus:
               (f.statusCode == 410 || f.statusCode == StatusCode.unauth.code)
               ? ReverifyFaceStatus.expired
+              : (f.code ?? '').toUpperCase() == 'LIVENESS_SESSION_REQUIRED'
+              ? ReverifyFaceStatus.unavailable
               : ReverifyFaceStatus.error,
-          // 422 = حمولة ناقصة، 502 = الـ Worker لم يصل للخادم الخلفي؛ كلاهما
-          // يُعرض كرسالة خادم عادية ويبقى الالتقاط متاحًا لإعادة المحاولة.
           resetError: f.message,
         ),
       ),
@@ -1328,6 +1527,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         }
       },
     );
+  }
+
+  /// يمنع تسرّب نصوص تقنية إلى واجهة المستخدم.
+  ///
+  /// رسائل الجانب الأصلي قد تكون `toString()` لكائن جافا — مثل
+  /// `com.amplifyframework.ui.liveness.model.FaceLivenessDetectionException@2dd94a7`
+  /// — وعرضها يربك المستخدم ولا يفيده. نُرجع `null` عندها لتستخدم الشاشة
+  /// نصّها المترجَم.
+  static String? _humanReadable(String? raw) {
+    final text = raw?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final looksTechnical =
+        text.contains('@') ||
+        RegExp(r'\b[a-z]+(\.[a-z0-9]+){2,}').hasMatch(text);
+    return looksTechnical ? null : text;
   }
 
   FutureOr<void> _onReverifyStartEvent(

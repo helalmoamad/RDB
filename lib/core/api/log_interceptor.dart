@@ -18,16 +18,55 @@ enum _StatusType { succeed, failed }
 class LoggerInterceptor extends Interceptor with HandlingExceptionRequest {
   final PrefsRepository _prefsRepository = GetIt.I<PrefsRepository>();
 
+  /// مفاتيح لا تُطبع قيمتها أبدًا — لا في سجلّ التطوير.
+  ///
+  /// السجلّ محصور بـ `kDebugMode` فلا يصل الإصدار، لكنه يُقرأ عبر `adb` ويُلصق
+  /// في المحادثات وتقارير الأعطال. وقد طُبعت بالفعل اعتمادات AWS كاملة من
+  /// `reverify/credentials` (`secretAccessKey` و`sessionToken`) وتوكنات
+  /// المصادقة من الترويسات. الإخفاء هنا يقطع ذلك من جذره.
+  static const Set<String> _secretKeys = {
+    'authorization',
+    'x-step-token',
+    'x-face-step-token',
+    'accesskeyid',
+    'secretaccesskey',
+    'sessiontoken',
+    'steptoken',
+    'resettoken',
+    'token',
+    'accesstoken',
+    'refreshtoken',
+    'wallettoken',
+    'passcode',
+    'livefaceimagedata',
+  };
+
+  /// يستبدل قيم المفاتيح الحسّاسة بطولها فقط — يكفي للتشخيص («وصلت؟ كم طولها؟»)
+  /// ولا يكشف السرّ.
+  static Object? _redact(Object? value) {
+    if (value is Map) {
+      return value.map((key, item) {
+        final isSecret = _secretKeys.contains(key.toString().toLowerCase());
+        return MapEntry(
+          key,
+          isSecret ? '«محجوب:${item.toString().length} حرفًا»' : _redact(item),
+        );
+      });
+    }
+    if (value is List) return value.map(_redact).toList();
+    return value;
+  }
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     if (kDebugMode) {
       prettyPrinterI(
         "***|| INFO Request ${options.path} ||***"
         "\n HTTP Method: ${options.method}"
-        "\n token : ${options.headers[HttpHeaders.authorizationHeader]}"
-        "\n param : ${options.data}"
+        "\n token : ${_redact({HttpHeaders.authorizationHeader: options.headers[HttpHeaders.authorizationHeader]})}"
+        "\n param : ${_redact(options.data)}"
         "\n url: ${options.path}"
-        "\n Header: ${options.headers}"
+        "\n Header: ${_redact(options.headers)}"
         "\n timeout: ${options.connectTimeout! ~/ 1000}s",
       );
     }
@@ -38,7 +77,7 @@ class LoggerInterceptor extends Interceptor with HandlingExceptionRequest {
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     if (kDebugMode) {
-      log(response.data.toString());
+      log(_redact(response.data).toString());
       _StatusType statusType;
       if (response.statusCode == StatusCode.operationSucceeded.code ||
           response.statusCode == StatusCode.createdSucceeded.code ||
@@ -62,7 +101,7 @@ class LoggerInterceptor extends Interceptor with HandlingExceptionRequest {
         "***|| INFO Response Request $requestRoute ${statusType == _StatusType.succeed ? '✊' : ''} ||***"
         "\n Status code: ${response.statusCode}"
         "\n Status message: ${response.statusMessage}"
-        "\n Data: ${response.data}",
+        "\n Data: ${_redact(response.data)}",
       );
     }
     //////////////////// For analytics /////////////////////////////

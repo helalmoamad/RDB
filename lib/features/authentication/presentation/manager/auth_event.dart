@@ -254,20 +254,19 @@ class ReverifyStartEvent extends AuthEvent {
   List<Object?> get props => [challengeId, midLogin];
 }
 
-/// التحقّق بالوجه (step-up) في تدفّق إعادة التعيين. [liveFaceImageData] هو
-/// data URL لصورة وجه مباشرة. عند النجاح يُخزَّن stepToken في resetToken لحمله
-/// على complete.
+/// التحقّق بالوجه (step-up) في تدفّق إعادة التعيين — يُشغّل المراحل الثلاث
+/// بالترتيب: `reverify/start` ← كاشف AWS Liveness الأصلي ← `reverify/verify`.
+/// لا يحمل صورة: المستأجر لم يعد يقبل المسار أحادي الإطار (§10.3). عند النجاح
+/// يُخزَّن `stepToken` في `faceStepToken` لحمله على `complete`.
 class ReverifyFaceEvent extends AuthEvent {
   final String challengeId;
-  final String liveFaceImageData;
   final bool midLogin;
   const ReverifyFaceEvent({
     required this.challengeId,
-    required this.liveFaceImageData,
     required this.midLogin,
   });
   @override
-  List<Object?> get props => [challengeId, liveFaceImageData, midLogin];
+  List<Object?> get props => [challengeId, midLogin];
 }
 
 /// تصفير كل حالة تدفّق إعادة التعيين عند فتح التدفّق (AuthBloc مفرد، فقد تبقى

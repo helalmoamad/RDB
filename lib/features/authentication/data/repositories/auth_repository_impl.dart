@@ -224,15 +224,26 @@ class AuthRepositoryImpl extends AuthRepository with HandlingExceptionRequest {
   }
 
   @override
+  Future<Either<Failure, ReverifyCredentials>> reverifyFaceCredentials(
+    String challengeId, {
+    required bool midLogin,
+  }) {
+    return handlingExceptionRequest(
+      tryCall: () =>
+          dataSource.reverifyFaceCredentials(challengeId, midLogin: midLogin),
+    );
+  }
+
+  @override
   Future<Either<Failure, ReverifyVerifyResponse>> reverifyFaceVerify({
     required String challengeId,
-    required String liveFaceImageData,
+    required String sessionId,
     required bool midLogin,
   }) {
     return handlingExceptionRequest(
       tryCall: () => dataSource.reverifyFaceVerify(
         challengeId: challengeId,
-        liveFaceImageData: liveFaceImageData,
+        sessionId: sessionId,
         midLogin: midLogin,
       ),
     );

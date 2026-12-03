@@ -17,11 +17,13 @@ class GetClient<T> extends BaseApi<T> {
        _valueOnSuccess = requestPrams.response.returnValueOnSuccess,
        _endpoint = requestPrams.endpoint,
        _queryParameters = requestPrams.queryParameters,
+       _extraHeaders = requestPrams.extraHeaders,
        _receiveTimeout = requestPrams.receiveTimeout,
        _sendTimeout = requestPrams.sendTimeout,
        super(serverName);
   final Duration? _receiveTimeout;
   final Duration? _sendTimeout;
+  final Map<String, dynamic>? _extraHeaders;
   final Stopwatch stopWatch = Stopwatch();
   RequestConfig<T> requestPrams;
   final ProgressCallback? onReceiveProgress;
@@ -48,6 +50,11 @@ class GetClient<T> extends BaseApi<T> {
         options: options.copyWith(
           receiveTimeout: _receiveTimeout ?? options.receiveTimeout,
           sendTimeout: _sendTimeout ?? options.sendTimeout,
+          // خريطة جديدة لهذا الطلب وحده — نفس سبب PostClient: الكتابة في خريطة
+          // ترويسات Dio المفرد تُبقي الترويسة على كل طلب لاحق فتتسرّب الأسرار.
+          headers: _extraHeaders != null
+              ? {...?options.headers, ..._extraHeaders}
+              : options.headers,
         ),
         onReceiveProgress: onReceiveProgress,
       );

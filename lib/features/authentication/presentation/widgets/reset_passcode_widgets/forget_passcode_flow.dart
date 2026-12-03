@@ -310,10 +310,18 @@ class _ForgetPasscodeFlowState extends State<ForgetPasscodeFlow> {
         body: SafeArea(
           child: Stack(
             children: [
-              // مسافة علوية ثابتة موحّدة لكل الصفحات.
+              // مسافة علوية موحّدة لكل الصفحات — عدا صفحة الوجه.
+              //
+              // تلك الصفحة محتواها أطول بكثير (عنوان + إطار كاميرا بنسبة 0.88)،
+              // فمع 250.h ينزل الإطار إلى أسفل الشاشة. نرفعها إلى أعلى مع
+              // العنوان كما في التصميم المعتمد.
               Column(
                 children: [
-                  SizedBox(height: 250.h),
+                  ValueListenableBuilder<int>(
+                    valueListenable: _currentPage,
+                    builder: (context, page, _) =>
+                        SizedBox(height: page == _facePage ? 60.h : 250.h),
+                  ),
                   Expanded(
                     child: PageView(
                       controller: _pageController,

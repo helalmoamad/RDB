@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  نصوص شاشة AWS Face Liveness.
+
+  المكوّن مغلق ولا يقبل تمرير نصوص، لكنه يقرأها من موارد Android — فإعادة
+  تعريف نفس `name` هنا تتجاوز نصّ المكتبة. هذه الطريقة الوحيدة المدعومة
+  رسميًا لتعريب تلك الشاشة.
+
+  ⚠️ الأسماء جزء من عقد المكتبة: لا تُغيَّر ولا تُترجَم. القيمة وحدها تتغيّر.
+  ⚠️ اللغة تُختار من لغة الـ Activity التي يضبطها `attachBaseContext` من
+     لغة التطبيق المختارة في Dart — لا من لغة النظام.
+-->
+<resources>
+    <string name="amplify_ui_liveness_challenge_connecting">Connecting</string>
+    <string name="amplify_ui_liveness_challenge_instruction_hold_face_during_freshness">Hold still</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face">Move face in front of camera</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face_closer">Move closer</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face_further">Move back</string>
+    <string name="amplify_ui_liveness_challenge_instruction_multiple_faces_detected">Only one face per check</string>
+    <string name="amplify_ui_liveness_challenge_recording_indicator_label">REC</string>
+    <string name="amplify_ui_liveness_challenge_verifying">Verifying</string>
+    <string name="amplify_ui_liveness_get_ready_begin_check">Start video check</string>
+    <string name="amplify_ui_liveness_get_ready_center_face_label">Center your face</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_description">This check flashes different colors. Use caution if you are photosensitive.</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_description">Some people may experience epileptic seizures when exposed to colored lights. Use caution if you, or anyone in your family, have an epileptic condition.</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_dismiss">Got it</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_title">Photosensitivity warning</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_title">Photosensitivity warning</string>
+</resources>

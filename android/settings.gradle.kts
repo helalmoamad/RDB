@@ -27,6 +27,10 @@ plugins {
     id("com.google.gms.google-services") version("4.3.15") apply false
     // END: FlutterFire Configuration
     id("org.jetbrains.kotlin.android") version "2.3.20" apply false
+    // مُصرِّف Compose — لازم لشاشة AWS Face Liveness (مكوّن Jetpack Compose).
+    // من Kotlin 2.0 يشحن المُصرِّف داخل Kotlin نفسه، فالإصدار **يجب** أن
+    // يطابق `kotlin.android` أعلاه ويتحرّك معه.
+    id("org.jetbrains.kotlin.plugin.compose") version "2.3.20" apply false
 }
 
 include(":app")

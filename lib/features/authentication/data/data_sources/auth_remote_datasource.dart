@@ -97,6 +97,13 @@ class AuthRemoteDatasource {
   ServerName _resetServer(bool midLogin) =>
       midLogin ? ServerName.passcode : ServerName.wallet;
 
+  /// يصادَق كبقيّة مسارات `auth/reset-passcode/step/*`:
+  /// `Authorization: Bearer <login step token>` عبر `ServerName.passcode`.
+  ///
+  /// تاريخ: ظهر 401 على هذا المسار وحده بينما نفس التوكن يعمل على
+  /// `sessions/step/passcode/verify`. جُرّب `X-Step-Token` بدل `Bearer`
+  /// وجُرّب `sessionToken` بدل `stepToken` — كلاهما فشل، **وتبيّن أن السبب
+  /// في الخادم**. فأُعيد المسار إلى العقد الموثَّق ولا يُغيَّر لهذا السبب.
   Future<ResetInitResponse> resetPasscodeInit({required bool midLogin}) async {
     return PostClient<ResetInitResponse>(
       serverName: _resetServer(midLogin),
@@ -246,27 +253,45 @@ class AuthRemoteDatasource {
     )();
   }
 
-  /// التحقّق بالوجه (step-up) عبر خادم الـ KYC — المسار أحادي الإطار.
-  /// [liveFaceImageData] هو data URL لصورة وجه مباشرة (data:image/jpeg;base64,...).
-  // ملاحظة: `sessionId` العائد من start لا يُرسَل في verify — العقد الحالي
-  // يربط الطلب بـ challengeId وحده. أُزيل من التوقيع لأنه كان يُمرَّر عبر ثلاث
-  // طبقات ثم يُهمَل، فيوهم القارئ بأنه جزء من الطلب.
+  /// اعتمادات AWS المؤقّتة لكاشف Liveness — `GET` مع `challengeId` في
+  /// الاستعلام (§10.2). يستدعيها مزوّد الاعتمادات كلّما طلبها الجانب الأصلي.
+  Future<ReverifyCredentials> reverifyFaceCredentials(
+    String challengeId, {
+    required bool midLogin,
+  }) {
+    return GetClient<ReverifyCredentials>(
+      serverName: _kycServer(midLogin),
+      requestPrams: RequestConfig<ReverifyCredentials>(
+        endpoint: KycEndPoints.reverifyCredentialsEP,
+        queryParameters: {'challengeId': challengeId},
+        extraHeaders: _kycAuthHeaders(midLogin),
+        receiveTimeout: _kycTimeout,
+        sendTimeout: _kycTimeout,
+        response: ResponseValue<ReverifyCredentials>(
+          fromJson: (r) => ReverifyCredentials.fromJson(r),
+        ),
+      ),
+    )();
+  }
+
+  /// التحقّق بالوجه (step-up) عبر خادم الـ KYC — **مسار جلسة Liveness**.
+  ///
+  /// [sessionId] هو معرّف جلسة AWS العائد من `reverify/start` بعد أن يُكملها
+  /// الكاشف الأصلي. المستأجر `rdb` **لم يعد يقبل** المسار أحادي الإطار: يردّ
+  /// `422 LIVENESS_SESSION_REQUIRED` — «liveFaceImageData is not accepted».
+  ///
+  /// ⚠️ لا تُرسَل `liveFaceImageData` معه إطلاقًا: الملاحظة 9 في الدليل تنصّ
+  /// أن وجودها يُرجّح المسار المفرد فيُرفَض الطلب بنفس الـ 422.
   Future<ReverifyVerifyResponse> reverifyFaceVerify({
     required String challengeId,
-    required String liveFaceImageData,
+    required String sessionId,
     required bool midLogin,
   }) {
     return PostClient<ReverifyVerifyResponse>(
       serverName: _kycServer(midLogin),
       requestPrams: RequestConfig<ReverifyVerifyResponse>(
         endpoint: KycEndPoints.reverifyVerify(midLogin: midLogin),
-        // المسار المفرد: `challengeId` + الإطار فقط. الدليل (§2) يمنع إرسال
-        // `sessionId` ما لم نستخدم بثّ AWS — وإرساله قد يُفشل التحقّق بحالة
-        // جلسة قديمة (`livenessStatus: CREATED/EXPIRED`).
-        data: {
-          'challengeId': challengeId,
-          'liveFaceImageData': liveFaceImageData,
-        },
+        data: {'challengeId': challengeId, 'sessionId': sessionId},
         extraHeaders: _kycAuthHeaders(midLogin),
         receiveTimeout: _kycTimeout,
         sendTimeout: _kycTimeout,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
+import 'package:rdb/features/authentication/data/data_sources/face_liveness_channel.dart';
 import 'package:rdb/core/domin/repositories/prefs_repository.dart';
 import 'package:rdb/core/utils/app_lock_overlay.dart';
 
@@ -125,6 +126,15 @@ class IdleLockTimer {
   }
 
   void _lock() {
+    // شاشة كاشف الوجه الأصلية في المقدّمة: لا تفاعل يصل Flutter طوال التحدّي،
+    // فيبدو خمولاً وهو ليس كذلك. والقفل هنا يسحب التركيز من البثّ الحيّ
+    // فتُحرق جلسة AWS (أحادية الاستخدام ومدفوعة).
+    if (FaceLivenessChannel.nativeScreenInForeground) {
+      // أعِد الجدولة بدل الإلغاء، فيُستأنف العدّ بعد عودة المستخدم.
+      _schedule(kIdleLockTimeout);
+      return;
+    }
+
     // نفس نداءَي القفل المستخدمين في `TrydosApplication._lockWithPasscodeIfSet`
     // و`HomePage`: تثبيت الحالة في التخزين ثم دفع طبقة الحماية.
     GetIt.I<PrefsRepository>().setShouldShowPin(true);

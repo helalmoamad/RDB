@@ -40,7 +40,26 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <!-- المضيف كلّه عمدًا: روابط الدفع العميقة مستخدمة فعلًا (زرّ
+                     "ادفع" من تطبيق آخر يفتح تطبيقنا)، وشكل مسارها غير مُثبَّت
+                     في مكان واحد — فتضييق المرشّح بـ `pathPrefix` كان يكسرها.
+                     (توثيق حزمة trydos_wallet يقول إن صفحة `/r/v1/` لم تُبنَ
+                     بعد؛ هذا التوثيق **قديم** ولا يُعتمد عليه هنا.)
+
+                     ثمن إبقائه واسعًا أن التطبيق يختطف أيضًا صفحة تسليم
+                     الكاميرا `/handoff/<room>` — صفحة ويب تبثّ كاميرا الهاتف
+                     إلى الحاسوب ولا تعمل إلا في المتصفّح. يعالجها الاستثناء
+                     أدناه (أندرويد 15+) وقذفُها إلى Custom Tab من
+                     `lib/service/app_deep_link_service.dart` (ما دونه). -->
                 <data android:scheme="https" android:host="rdb-ms.yazan-adnof.workers.dev" />
+                <!-- استثناء مسار تسليم الكاميرا.
+                     ⚠️ أندرويد 15 (API 35) فما فوق فقط — النظام يتجاهله فيما
+                     دونه، ولذلك يبقى احتياطي Custom Tab في كود Dart. العنصران
+                     متكاملان لا بديلان. ويقابلهما استثناء `/handoff/*` في
+                     `assetlinks.json` على الخادم — الثلاثة يجب أن تتّسق. -->
+                <uri-relative-filter-group android:allow="false">
+                    <data android:pathPrefix="/handoff/" />
+                </uri-relative-filter-group>
             </intent-filter>
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
@@ -67,6 +86,16 @@
                 <data android:scheme="rdb" />
             </intent-filter>
         </activity>
+        <!-- تحدّي AWS Face Liveness. `portrait` إلزامي: AWS يفشل بـ
+             MOBILE_LANDSCAPE_ERROR في الوضع الأفقي. و`exported=false` لأنها
+             تُفتح من داخل التطبيق وحده. -->
+        <activity
+            android:name=".FaceLivenessActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|navigation|uiMode" />
+
         <!-- PostHog: نهيّئ يدوياً من Dart (Posthog().setup) لذلك نعطّل التهيئة
              التلقائية الأصلية حتى لا تحدث تهيئة مزدوجة. -->
         <meta-data

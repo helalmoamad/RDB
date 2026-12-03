@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:rdb/core/domin/repositories/prefs_repository.dart';
+import 'package:rdb/features/authentication/data/data_sources/face_liveness_channel.dart';
 import 'package:rdb/routes/router.dart';
 
 /// 🔄 مدير حالة التطبيق - لمنع الشاشة السوداء عند العودة من الخلفية
@@ -27,6 +28,16 @@ class AppLifecycleManager {
     _currentState = state;
 
     debugPrint('🔄 App Lifecycle: $previousState → $state');
+
+    // 🧠 شاشة أصلية من تطبيقنا في المقدّمة (كاشف AWS Face Liveness) — ليست
+    // خلفية. بلا هذا الحارس نضبط `shouldShowPin` ثم ننفّذ `router.go(...)`
+    // عند «العودة»، فتعود MainActivity للمقدّمة وتسحب التركيز من شاشة الكاشف
+    // فتُغلق الكاميرا ويسقط البثّ بـ SETUP_FAILED قبل ترميز إطار واحد.
+    // رايتان: `reverify` عندنا، وتسجيل KYC في المحفظة عبر قناتها.
+    if (FaceLivenessChannel.nativeScreenInForeground) {
+      debugPrint('⏭️ تجاهُل دورة الحياة: كاشف الوجه الأصلي في المقدّمة');
+      return;
+    }
 
     switch (state) {
       case AppLifecycleState.resumed:
@@ -99,14 +110,21 @@ class AppLifecycleManager {
             .matchedLocation;
         final isNameEntered =
             (GetIt.I<PrefsRepository>().userName?.length ?? 0) > 2;
-        final isPinSet = (GetIt.I<PrefsRepository>().passcode?.length ?? 0) > 3;
         String targetRoute = GRouter.config.applicationRoutes.kBasePage;
 
         if (!isNameEntered) {
           targetRoute = GRouter.config.applicationRoutes.kEnterNamePage;
-        } else if (!isPinSet) {
-          targetRoute = GRouter.config.applicationRoutes.kPinCodeSetupPage;
         }
+        // ⚠️ **لا يُوجَّه من هنا إلى `kPinCodeSetupPage` إطلاقًا.**
+        //
+        // هذه الدالة حارس **إعادة مصادقة** عند العودة من الخلفية، وتعيين رمز
+        // مرور جديد ليس إعادة مصادقة بل العكس: يمنح المستخدم رمزًا جديدًا بلا
+        // إثبات شيء. وعلامة `passcode` المحلّية قد تكون فارغة لأسباب لا علاقة
+        // لها بالحساب (خروج، مسح بيانات، سباق كتابة في الـ Keystore) — فكان
+        // التوجيه هنا يحوّل غياب العلامة إلى **بوّابة ضبط رمز بلا تحقّق**.
+        //
+        // ضبط الرمز لأول مرّة يخصّ تدفّق التسجيل وحده (السبلاش و
+        // `LoginSuccessfully`)، حيث تُقرأ إشارة الخادم لا العلامة المحلّية.
         if (currentRoute != targetRoute) {
           debugPrint('🔒 Security: Requesting secure auth step on app resume');
           // Use replacement-style navigation so no previous sensitive page

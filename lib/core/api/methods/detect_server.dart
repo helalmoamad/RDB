@@ -7,7 +7,14 @@ import 'package:rdb/core/domin/repositories/prefs_repository.dart';
 /// `passcode` و `kycStep` يقصدان نفس خادمَي `wallet` و `kyc` على الترتيب،
 /// ويختلفان في التوكن فقط: يُستخدمان أثناء تسجيل الدخول (mid-login) حيث لم
 /// يصدر access token بعد، فالبطاقة المتاحة هي session stepToken.
-enum ServerName { location, cloudinary, wallet, passcode, kyc, kycStep }
+enum ServerName {
+  location,
+  cloudinary,
+  wallet,
+  passcode,
+  kyc,
+  kycStep,
+}
 
 //todo make the return value dynamic to return the cloudinary as String
 Uri getBaseUriForSpecificServer(ServerName serverName) {

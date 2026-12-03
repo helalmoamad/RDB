@@ -152,6 +152,9 @@ Future<_i174.GetIt> $initGetIt(
   gh.factory<_i919.ReverifyFaceStartUseCase>(
     () => _i919.ReverifyFaceStartUseCase(gh<_i742.AuthRepository>()),
   );
+  gh.factory<_i919.ReverifyFaceCredentialsUseCase>(
+    () => _i919.ReverifyFaceCredentialsUseCase(gh<_i742.AuthRepository>()),
+  );
   gh.factory<_i919.ReverifyFaceVerifyUseCase>(
     () => _i919.ReverifyFaceVerifyUseCase(gh<_i742.AuthRepository>()),
   );
@@ -203,6 +206,7 @@ Future<_i174.GetIt> $initGetIt(
       gh<_i919.ResetCompleteUseCase>(),
       gh<_i919.ReverifyFaceVerifyUseCase>(),
       gh<_i919.ReverifyFaceStartUseCase>(),
+      gh<_i919.ReverifyFaceCredentialsUseCase>(),
       gh<_i194.SendFcmUseCase>(),
     ),
   );

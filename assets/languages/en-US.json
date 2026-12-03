@@ -933,5 +933,11 @@
   "third_party_keyboard_warning_1": "Third-party keyboards may upload your Seed Phrase or private key to the cloud without your knowledge, potentially leading to asset loss.",
   "third_party_keyboard_warning_2": "Please switch to the default keyboard to continue.",
   "third_party_keyboard_switch_now": "Switch Now",
-  "third_party_keyboard_ignore": "Ignore"
+  "third_party_keyboard_ignore": "Ignore",
+  "face_verify_light_checking": "Checking the lighting…",
+  "face_verify_light_too_dark": "Too dark — move to a brighter area",
+  "face_verify_light_too_bright": "Too bright — find less direct light",
+  "face_verify_light_backlit": "Light behind you — turn around",
+  "face_verify_light_too_blurry": "Blurry — hold the phone steady",
+  "face_verify_framing": "Place your face inside the circle and hold still"
 }

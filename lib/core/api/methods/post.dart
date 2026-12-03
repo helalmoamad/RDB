@@ -3,9 +3,6 @@
 import 'dart:async';
 import 'dart:developer';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
-
-import 'package:rdb/common/helper/show_message.dart';
 
 import '../../../enums/status_code_type.dart';
 import '../api.dart';
@@ -59,49 +56,49 @@ class PostClient<T> extends BaseApi<T> {
         // Fluttertoast.showToast(msg: client.options.headers.toString());
       }
       stopWatch.start();
-      final Response response = await client
-          .postUri(
-            Uri(
-              host: baseUri.host,
-              scheme: baseUri.scheme,
-              path: _endpoint,
-              queryParameters: _queryParameters,
-            ),
-            options: options.copyWith(
-              receiveTimeout: _receiveTimeout ?? options.receiveTimeout,
-              sendTimeout: _sendTimeout ?? options.sendTimeout,
-              // خريطة جديدة لهذا الطلب وحده: `addAll` كانت تكتب داخل خريطة
-              // ترويسات Dio المفرد، فتبقى الترويسة على كل الطلبات اللاحقة —
-              // وهذا يسرّب أسرارًا لجهات لا تحتاجها (برهان الوجه أحادي
-              // الاستخدام، مفتاح التاجر) وقد يُبطلها الخادم.
-              headers: _extraHeaders != null
-                  ? {...?options.headers, ..._extraHeaders}
-                  : options.headers,
-            ),
-            data: _data,
-            onSendProgress: onSendProgress,
-            onReceiveProgress: onReceiveProgress,
-          )
-          .then((response) {
-            stopWatch.stop();
-            log('request time: ${stopWatch.elapsed.toString()}');
-            onUploadingFinished?.call(true);
-            return response;
-          })
-          .catchError((error, errorStack) {
-            // إظهار رسالة الفشل من الباك إند
-            if (error.response.statusCode == 422) {
-              showMessage(
-                error.response.data['message'],
-                foreGroundColor: Colors.white,
-                backGroundColor: Colors.red,
-                hasError: true,
-                showInRelease: true,
-              );
-            }
-            onUploadingFinished?.call(false);
-            return error;
-          });
+      // ⚠️ لا تُعِد هنا `.catchError` التي كانت تُرجع كائن الخطأ نفسه: الدالة
+      // تَعِد بـ `Response`، وإرجاع `DioException` منها يجعل الـ runtime يرمي
+      // `ArgumentError: The error handler of Future.catchError must return a
+      // value of the future's type` — فيُبتلَع الخطأ الأصلي ويحلّ محلّه خطأ
+      // آخر. فيصل كل رد غير 2xx إلى `handlingExceptionRequest` كخطأ
+      // مجهول لا كـ DioException، فيسقط في الـ catch العام ويخرج بـ
+      // `statusCode: 400` ورسالة عامة — أي أن **كل** رموز الحالة الحقيقية
+      // (401 · 410 · 422 · 409 …) ورسائل الخادم كانت تضيع في طلبات POST وحدها
+      // (باقي العملاء get/put/patch/delete سليمة لأنها تترك الاستثناء يمرّ).
+      //
+      // هنا نترك DioException يصعد كما هو، ونكتفي بإشعار رفع الملف بالفشل.
+      late final Response response;
+      try {
+        response = await client.postUri(
+          Uri(
+            host: baseUri.host,
+            scheme: baseUri.scheme,
+            path: _endpoint,
+            queryParameters: _queryParameters,
+          ),
+          options: options.copyWith(
+            receiveTimeout: _receiveTimeout ?? options.receiveTimeout,
+            sendTimeout: _sendTimeout ?? options.sendTimeout,
+            // خريطة جديدة لهذا الطلب وحده: `addAll` كانت تكتب داخل خريطة
+            // ترويسات Dio المفرد، فتبقى الترويسة على كل الطلبات اللاحقة —
+            // وهذا يسرّب أسرارًا لجهات لا تحتاجها (برهان الوجه أحادي
+            // الاستخدام، مفتاح التاجر) وقد يُبطلها الخادم.
+            headers: _extraHeaders != null
+                ? {...?options.headers, ..._extraHeaders}
+                : options.headers,
+          ),
+          data: _data,
+          onSendProgress: onSendProgress,
+          onReceiveProgress: onReceiveProgress,
+        );
+        stopWatch.stop();
+        log('request time: ${stopWatch.elapsed.toString()}');
+        onUploadingFinished?.call(true);
+      } catch (_) {
+        stopWatch.stop();
+        onUploadingFinished?.call(false);
+        rethrow;
+      }
 
       if (response.statusCode == StatusCode.operationSucceeded.code ||
           response.statusCode == StatusCode.createdSucceeded.code ||

@@ -932,5 +932,11 @@
   "third_party_keyboard_warning_1": "قد ترفع لوحات مفاتيح الطرف الثالث عبارة الاسترداد (Seed Phrase) أو مفتاحك الخاص إلى السحابة دون علمك، مما قد يؤدي إلى فقدان أصولك.",
   "third_party_keyboard_warning_2": "يرجى التبديل إلى لوحة المفاتيح الافتراضية للمتابعة.",
   "third_party_keyboard_switch_now": "التبديل الآن",
-  "third_party_keyboard_ignore": "تجاهل"
+  "third_party_keyboard_ignore": "تجاهل",
+  "face_verify_light_checking": "نتحقّق من الإضاءة…",
+  "face_verify_light_too_dark": "الإضاءة ضعيفة — انتقل إلى مكان أكثر إضاءة",
+  "face_verify_light_too_bright": "الإضاءة قويّة جداً — ابتعد عن الضوء المباشر",
+  "face_verify_light_backlit": "الضوء خلفك — استدر إلى الجهة الأخرى",
+  "face_verify_light_too_blurry": "الصورة غير واضحة — ثبّت الهاتف",
+  "face_verify_framing": "ضع وجهك داخل الدائرة وثبّته"
 }

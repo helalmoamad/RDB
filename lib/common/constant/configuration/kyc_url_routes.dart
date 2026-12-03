@@ -7,6 +7,11 @@ abstract class KycEndPoints {
   static const reverifyStartEP = 'api/kyc/reverify/start';
   static const reverifyVerifyEP = 'api/kyc/reverify/verify';
 
+  /// اعتمادات AWS المؤقّتة لكاشف Liveness الأصلي — **GET** مع `challengeId`
+  /// في الاستعلام (دليل التكامل §10.2). صلاحيتها ~900 ثانية، ويطلبها الكاشف
+  /// مجدّدًا إن انتهت أثناء الجلسة.
+  static const reverifyCredentialsEP = 'api/kyc/reverify/credentials';
+
   // ── نقطة التبديل الوحيدة لتدفّق إعادة تعيين رمز المرور ──
   // العقد الحالي المؤكَّد مع الباك: **نفس المسار** في الحالتين؛ الفرق في التوكن
   // فقط (idle-lock = walletToken، mid-login = session stepToken — يُختار عبر

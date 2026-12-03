@@ -915,5 +915,11 @@
   "third_party_keyboard_warning_1": "Üçüncü taraf klavyeler, Kurtarma İfadenizi (Seed Phrase) veya özel anahtarınızı siz farkında olmadan buluta yükleyebilir ve bu da varlık kaybına yol açabilir.",
   "third_party_keyboard_warning_2": "Devam etmek için lütfen varsayılan klavyeye geçin.",
   "third_party_keyboard_switch_now": "Şimdi Değiştir",
-  "third_party_keyboard_ignore": "Yoksay"
+  "third_party_keyboard_ignore": "Yoksay",
+  "face_verify_light_checking": "Işık kontrol ediliyor…",
+  "face_verify_light_too_dark": "Çok karanlık — daha aydınlık bir yere geçin",
+  "face_verify_light_too_bright": "Çok parlak — doğrudan ışıktan uzaklaşın",
+  "face_verify_light_backlit": "Işık arkanızda — ters yöne dönün",
+  "face_verify_light_too_blurry": "Bulanık — telefonu sabit tutun",
+  "face_verify_framing": "Yüzünüzü dairenin içine alın ve sabit tutun"
 }

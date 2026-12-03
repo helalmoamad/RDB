@@ -4,6 +4,7 @@ plugins {
     id("com.google.gms.google-services")
     // END: FlutterFire Configuration
     id("kotlin-android")
+    id("org.jetbrains.kotlin.plugin.compose")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -60,6 +61,13 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
     }
+
+    // لازم لشاشة AWS Face Liveness وحدها. لا توجد كتلة composeOptions عمداً:
+    // من Kotlin 2.0 إصدار المُصرِّف هو إصدار Kotlin ويضبطه الـ plugin أعلاه،
+    // وتثبيت `kotlinCompilerExtensionVersion` هنا يربط مُصرِّف 1.x بـ Kotlin 2.x.
+    buildFeatures {
+        compose = true
+    }
 }
 
 // إعدادات Kotlin امتداد على مستوى المشروع، لا داخل android {} — كان الاستدعاء
@@ -81,4 +89,21 @@ dependencies {
     // Android 12+ Splash Screen API (backport for older versions).
     // Fixes white-screen / splash hang on Android 12/13 devices (e.g. Infinix).
     implementation("androidx.core:core-splashscreen:1.0.1")
+
+    // Chrome Custom Tabs — يفتح صفحة تسليم كاميرا التوثيق في المتصفّح.
+    // يُعلَن صراحةً ولا نتّكل على وصوله عبر url_launcher_android: اعتماد عابر
+    // قد يختفي بترقية تلك الحزمة فينكسر البناء بلا سبب ظاهر.
+    implementation("androidx.browser:browser:1.8.0")
+
+    // ── AWS Face Liveness ─────────────────────────────────────────────────
+    // تحدّي الوجه الحيّ: البيضاوي والعدّ التنازلي وتسلسل الإضاءة كلّها من هذا
+    // المكوّن ولا تُعاد صياغتها. يفرض minSdk 24 و compileSdk 36 (كلاهما متوفّر).
+    //
+    // نبنيه عندنا بدل الاتّكال على قناة حزمة trydos_wallet: مسارها الأصلي
+    // غير مستدعى داخلها ولا مُصدَّر، أي أنه لم يُشغَّل قط — وتصنيفها للأخطاء
+    // يقرأ toString() من كائن لا يَعرِضه، فيضيع سبب كل فشل.
+    implementation("androidx.activity:activity-compose:1.8.2")
+    implementation("androidx.compose.ui:ui:1.6.1")
+    implementation("androidx.compose.material3:material3:1.2.0")
+    implementation("com.amplifyframework.ui:liveness:1.5.0")
 }

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import 'dart:developer' as dev;
 
+import 'package:rdb/features/authentication/data/data_sources/face_liveness_channel.dart';
+
 class SecurityService {
   static const platform = MethodChannel('com.rdb.www/security');
 
@@ -94,6 +96,19 @@ class LifecycleObserver with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     dev.log('LifecycleObserver: الحالة الحالية = $state');
+
+    // شاشة كاشف الوجه الأصلية في المقدّمة — ليست خلفية. تبديل FLAG_SECURE
+    // وإضافة/إزالة الطبقة السوداء يعبث بنوافذ التطبيق أثناء بثّ حيّ إلى AWS،
+    // وجلسة البثّ أحادية الاستخدام: أي إعادة تشغيل لها تردّ
+    // `ValidationException: Liveness session is in progress`.
+    // رايتان لا واحدة: الأولى لمسار `reverify` عندنا، والثانية لمسار تسجيل
+    // KYC في حزمة المحفظة — وهو يفتح الكاشف عبر **قناة الحزمة** لا قناتنا،
+    // فتبقى رايتنا false ويمضي hideContent فيُفسد البثّ.
+    if (FaceLivenessChannel.nativeScreenInForeground) {
+      dev.log('LifecycleObserver: تجاهُل — كاشف الوجه في المقدّمة');
+      return;
+    }
+
     switch (state) {
       case AppLifecycleState.paused:
         SecurityService.instance.hideContent(reason: AppLifecycleState.hidden);

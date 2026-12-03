@@ -171,15 +171,41 @@ class ReverifyFaceStartUseCase
   );
 }
 
-/// معاملات التحقّق بالوجه (step-up): challengeId من init + صورة وجه مباشرة.
-class ReverifyFaceParams {
-  ReverifyFaceParams({
+/// معاملات جلب اعتمادات AWS المؤقّتة لكاشف Liveness.
+class ReverifyCredentialsParams {
+  ReverifyCredentialsParams({
     required this.challengeId,
-    required this.liveFaceImageData,
     required this.midLogin,
   });
   final String challengeId;
-  final String liveFaceImageData; // data:image/jpeg;base64,...
+  final bool midLogin;
+}
+
+@injectable
+class ReverifyFaceCredentialsUseCase
+    implements UseCase<ReverifyCredentials, ReverifyCredentialsParams> {
+  ReverifyFaceCredentialsUseCase(this.repository);
+  final AuthRepository repository;
+
+  @override
+  Future<Either<Failure, ReverifyCredentials>> call(
+    ReverifyCredentialsParams params,
+  ) => repository.reverifyFaceCredentials(
+    params.challengeId,
+    midLogin: params.midLogin,
+  );
+}
+
+/// معاملات التحقّق بالوجه (step-up): `challengeId` من init + `sessionId` من
+/// جلسة Liveness بعد أن يُكملها الكاشف الأصلي.
+class ReverifyFaceParams {
+  ReverifyFaceParams({
+    required this.challengeId,
+    required this.sessionId,
+    required this.midLogin,
+  });
+  final String challengeId;
+  final String sessionId;
   final bool midLogin;
 }
 
@@ -194,7 +220,7 @@ class ReverifyFaceVerifyUseCase
     ReverifyFaceParams params,
   ) => repository.reverifyFaceVerify(
     challengeId: params.challengeId,
-    liveFaceImageData: params.liveFaceImageData,
+    sessionId: params.sessionId,
     midLogin: params.midLogin,
   );
 }

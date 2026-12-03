@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  نصوص شاشة AWS Face Liveness.
+
+  المكوّن مغلق ولا يقبل تمرير نصوص، لكنه يقرأها من موارد Android — فإعادة
+  تعريف نفس `name` هنا تتجاوز نصّ المكتبة. هذه الطريقة الوحيدة المدعومة
+  رسميًا لتعريب تلك الشاشة.
+
+  ⚠️ الأسماء جزء من عقد المكتبة: لا تُغيَّر ولا تُترجَم. القيمة وحدها تتغيّر.
+  ⚠️ اللغة تُختار من لغة الـ Activity التي يضبطها `attachBaseContext` من
+     لغة التطبيق المختارة في Dart — لا من لغة النظام.
+-->
+<resources>
+    <string name="amplify_ui_liveness_challenge_connecting">جارٍ الاتصال</string>
+    <string name="amplify_ui_liveness_challenge_instruction_hold_face_during_freshness">ثبّت وجهك</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face">ضع وجهك أمام الكاميرا</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face_closer">اقترب قليلاً</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face_further">ابتعد قليلاً</string>
+    <string name="amplify_ui_liveness_challenge_instruction_multiple_faces_detected">وجه واحد فقط في كل تحقّق</string>
+    <string name="amplify_ui_liveness_challenge_recording_indicator_label">تسجيل</string>
+    <string name="amplify_ui_liveness_challenge_verifying">جارٍ التحقّق</string>
+    <string name="amplify_ui_liveness_get_ready_begin_check">ابدأ التحقّق بالفيديو</string>
+    <string name="amplify_ui_liveness_get_ready_center_face_label">ضع وجهك في المنتصف</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_description">يَعرض هذا التحقّق ومضات بألوان مختلفة. توخَّ الحذر إن كنت حسّاساً للضوء.</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_description">قد يُصاب بعض الأشخاص بنوبات صرع عند التعرّض لأضواء ملوّنة. توخَّ الحذر إن كنت أنت أو أحد أفراد عائلتك مصاباً بالصرع.</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_dismiss">فهمت</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_title">تحذير الحساسية للضوء</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_title">تحذير الحساسية للضوء</string>
+</resources>

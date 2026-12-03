@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  نصوص شاشة AWS Face Liveness.
+
+  المكوّن مغلق ولا يقبل تمرير نصوص، لكنه يقرأها من موارد Android — فإعادة
+  تعريف نفس `name` هنا تتجاوز نصّ المكتبة. هذه الطريقة الوحيدة المدعومة
+  رسميًا لتعريب تلك الشاشة.
+
+  ⚠️ الأسماء جزء من عقد المكتبة: لا تُغيَّر ولا تُترجَم. القيمة وحدها تتغيّر.
+  ⚠️ اللغة تُختار من لغة الـ Activity التي يضبطها `attachBaseContext` من
+     لغة التطبيق المختارة في Dart — لا من لغة النظام.
+-->
+<resources>
+    <string name="amplify_ui_liveness_challenge_connecting">پەیوەندی دەکرێت</string>
+    <string name="amplify_ui_liveness_challenge_instruction_hold_face_during_freshness">جێگیر بە</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face">ڕووت بخەرە بەردەم کامێرا</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face_closer">کەمێک نزیک ببەوە</string>
+    <string name="amplify_ui_liveness_challenge_instruction_move_face_further">کەمێک دووربکەوە</string>
+    <string name="amplify_ui_liveness_challenge_instruction_multiple_faces_detected">تەنها یەک ڕوو بۆ هەر پشکنینێک</string>
+    <string name="amplify_ui_liveness_challenge_recording_indicator_label">تۆمار</string>
+    <string name="amplify_ui_liveness_challenge_verifying">پشتڕاستکردنەوە</string>
+    <string name="amplify_ui_liveness_get_ready_begin_check">دەستپێکردنی پشکنینی ڤیدیۆ</string>
+    <string name="amplify_ui_liveness_get_ready_center_face_label">ڕووت بخەرە ناوەڕاست</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_description">ئەم پشکنینە ڕووناکی ڕەنگاوڕەنگ دەنوێنێت. ئاگاداربە ئەگەر هەستیاریت بۆ ڕووناکی.</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_description">هەندێک کەس لەوانەیە تووشی فێنکەی فێ ببن کاتێک بەر ڕووناکی ڕەنگاوڕەنگ دەکەون. ئاگاداربە ئەگەر تۆ یان کەسێک لە خێزانەکەت نەخۆشی فێی هەیە.</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_dismiss">تێگەیشتم</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_dialog_title">ئاگاداری هەستیاری ڕووناکی</string>
+    <string name="amplify_ui_liveness_get_ready_photosensitivity_title">ئاگاداری هەستیاری ڕووناکی</string>
+</resources>

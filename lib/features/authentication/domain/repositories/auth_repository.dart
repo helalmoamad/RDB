@@ -78,9 +78,13 @@ abstract class AuthRepository {
     String challengeId, {
     required bool midLogin,
   });
+  Future<Either<Failure, ReverifyCredentials>> reverifyFaceCredentials(
+    String challengeId, {
+    required bool midLogin,
+  });
   Future<Either<Failure, ReverifyVerifyResponse>> reverifyFaceVerify({
     required String challengeId,
-    required String liveFaceImageData,
+    required String sessionId,
     required bool midLogin,
   });
   /*Future<Either<Failure, VerifyOtpSignUpAndInResponseModel>> verifyOtpSignUp(

@@ -813,14 +813,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.1"
-  google_mlkit_face_detection:
-    dependency: transitive
-    description:
-      name: google_mlkit_face_detection
-      sha256: "0aeab4f39204f7a235ed4cccedfe7e61401b43f4ef139a868c01fa29fdc225ab"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.11.1"
   google_mlkit_object_detection:
     dependency: transitive
     description:
@@ -894,7 +886,7 @@ packages:
     source: hosted
     version: "9.1.5"
   image:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: image
       sha256: f31d52537dc417fdcde36088fdf11d191026fd5e4fae742491ebd40e5a8bea7d
@@ -1711,7 +1703,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "406b7de9001b497ea18d41cec0b292caddbf1be5"
+      resolved-ref: d86a3e16043a3dbdf6b5ff793b05bbcab5327172
       url: "https://github.com/helalmoamad/trydos_wallet.git"
     source: git
     version: "0.0.1"

@@ -8,6 +8,7 @@ import 'package:rdb/core/domin/repositories/prefs_repository.dart';
 import 'package:rdb/core/utils/app_lock_overlay.dart';
 import 'package:rdb/routes/router.dart';
 import 'package:trydos_wallet/trydos_wallet.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AppDeepLinkService {
   /// المضيفات المسموحة تأتي من `DEEPLINK_ALLOWED_HOSTS` في `.env` (قائمة
@@ -80,6 +81,15 @@ class AppDeepLinkService {
       return;
     }
 
+    // يسبق فحص القفل عمداً: الصفحة تُفتح في المتصفّح ولا تلمس جلسة التطبيق ولا
+    // أرصدته، وحجزها خلف رمز المرور يكسر مسار توثيق بدأه المستخدم على حاسوبه.
+    // المطلوب هنا هو سلوك هاتف لا يملك التطبيق أصلاً: الرابط يفتح المتصفّح.
+    if (_isHandoffLink(uri)) {
+      debugPrint('Hand-off link sent to the browser: ${uri.host}${uri.path}');
+      unawaited(_openInBrowser(uri));
+      return;
+    }
+
     if (_isLocked) {
       _pendingUri = uri;
       _armLockWatch();
@@ -114,6 +124,55 @@ class AppDeepLinkService {
     } catch (e) {
       debugPrint('Deep link navigation failed, redirecting to root: $e');
       GRouter.router.go('/');
+    }
+  }
+
+  /// مسار «تسليم الكاميرا» في توثيق الويب: الحاسوب يعرض رمز QR، والهاتف يمسحه
+  /// فيفتح `https://<host>/handoff/<room>?c=...` — وهي صفحة **ويب** تبثّ كاميرا
+  /// الهاتف إلى الحاسوب، فيجب أن تعمل في المتصفّح لا في التطبيق.
+  ///
+  /// التطبيق مسجَّل كـ App Link للمضيف كلّه، فيختطف أندرويد الرابط ويسلّمه هنا
+  /// فيسقط التوثيق. استثناء `/handoff/*` في `assetlinks.json` يعالجها على
+  /// أندرويد 15+ فقط؛ وهذا الفحص يغطّي ما دونه وiOS أيضاً.
+  ///
+  /// الشرط `https` مقصود: بهذه الصيغة لا يصل الرابط إلّا من مضيف أعلنه التطبيق
+  /// بنفسه (intent-filter في أندرويد / associated-domains في iOS)، فلا يصير
+  /// التطبيق محوّلاً مفتوحاً يفتح أي عنوان عبر مخطّط `rdb://` مُلفَّق. ولا نربطه
+  /// بـ [allowedHosts] لأنها تأتي من `.env` وقد تختلف بين البيئات، فيتعطّل
+  /// الاستثناء بصمت في نسخة دون أخرى.
+  static const String _handoffPathPrefix = '/handoff/';
+
+  /// **أندرويد مستثنى عمدًا:** `MainActivity.onCreate/onNewIntent` يعترض هذا
+  /// الرابط قبل إقلاع Flutter ويفتحه في متصفّح **مُسمّى بحزمته**. تشغيل
+  /// `launchUrl` هنا أيضًا يبني `ACTION_VIEW` ثانيًا قد يعود إلى تطبيقنا —
+  /// وهي الحلقة التي ظهرت فعلًا (تُفتح الشاشة وتُغلق بلا نهاية). مسار واحد
+  /// لكل منصّة: الأصلي على أندرويد، وهذا على iOS.
+  bool _isHandoffLink(Uri uri) =>
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      uri.scheme == 'https' &&
+      uri.path.startsWith(_handoffPathPrefix);
+
+  /// يعيد فتح الرابط في متصفّح، ولا يوجّه شيئاً داخل التطبيق.
+  Future<void> _openInBrowser(Uri uri) async {
+    // أندرويد → Custom Tab. **لا** تستخدم `externalApplication` هنا: النظام
+    // يرى الرابط App Link للتطبيق نفسه فيعيده إليه، فتنشأ حلقة لا تنتهي.
+    //
+    // iOS → Safari الحقيقي. الـ SFSafariViewController الذي يفتحه
+    // `inAppBrowserView` يمنع `getUserMedia`، فلا تعمل الكاميرا — وهي غرض
+    // الصفحة كلّه. ولا حلقة هنا: فتح universal link برمجياً من التطبيق المالك
+    // للنطاق يفتحه النظام في Safari لا في التطبيق.
+    final LaunchMode mode = defaultTargetPlatform == TargetPlatform.iOS
+        ? LaunchMode.externalApplication
+        : LaunchMode.inAppBrowserView;
+    try {
+      final bool opened = await launchUrl(uri, mode: mode);
+      if (!opened) {
+        debugPrint('Hand-off link could not be opened in a browser: $uri');
+      }
+    } catch (e) {
+      // لا متصفّح/فشل الإطلاق: نسجّل ولا نوجّه داخل التطبيق — فتح شاشة تطبيق
+      // مكان صفحة الكاميرا يربك المستخدم أكثر من بقاء التطبيق على حاله.
+      debugPrint('Hand-off link launch failed: $e');
     }
   }
 

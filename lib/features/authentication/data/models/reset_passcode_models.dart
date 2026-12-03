@@ -54,10 +54,34 @@ class ResetInitResponse {
         lockout: json['lockout'] != null
             ? ResetLockout.fromJson(json['lockout'] as Map<String, dynamic>)
             : null,
-        stepUp: json['stepUp'] != null
-            ? ResetStepUp.fromJson(json['stepUp'] as Map<String, dynamic>)
-            : null,
+        stepUp: _stepUpOf(json),
       );
+
+  /// للتحدّي **شكلان** في عقد الباك إند (دليل فريق KYC، 2026-11-26):
+  ///
+  /// ```jsonc
+  /// { "stepUp": { "method": "face", "challengeId": "…" } }
+  /// { "requireFaceVerification": true, "challengeId": "…" }   // مسطّح
+  /// ```
+  ///
+  /// قراءة `stepUp` وحده تجعل الشكل المسطّح يبدو «لا تحقّق بالوجه»، فيُوجَّه
+  /// مستخدم موثّق إلى فرع الأسئلة، فيردّ الخادم 409 «الوجه مطلوب»، ومعالج الـ
+  /// 409 لا يجد `challengeId` فيعيد `init` — **حلقة بين init والأسئلة**.
+  static ResetStepUp? _stepUpOf(Map<String, dynamic> json) {
+    final nested = json['stepUp'];
+    if (nested is Map<String, dynamic>) return ResetStepUp.fromJson(nested);
+
+    final flatId = json['challengeId'] as String?;
+    final requiresFace = json['requireFaceVerification'] == true;
+    if (requiresFace && (flatId ?? '').isNotEmpty) {
+      return ResetStepUp(
+        method: 'face',
+        challengeId: flatId,
+        reason: json['reason'] as String?,
+      );
+    }
+    return null;
+  }
 }
 
 /// استجابة `send-otp` (idle-lock فقط).
@@ -199,6 +223,51 @@ class ReverifyStartResponse {
       );
 }
 
+/// استجابة `GET /api/kyc/reverify/credentials?challengeId=…` — اعتمادات AWS
+/// المؤقّتة التي يستهلكها كاشف Liveness الأصلي (دليل التكامل §10.2 و§7.2).
+///
+/// صادرة عن `GetFederationToken` بسياسة تسمح بـ
+/// `rekognition:StartFaceLivenessSession` وحدها، وعمرها ~900 ثانية — فالكاشف
+/// قد يطلبها أكثر من مرّة إن انتهت أثناء التحدّي.
+class ReverifyCredentials {
+  const ReverifyCredentials({
+    required this.accessKeyId,
+    required this.secretAccessKey,
+    required this.sessionToken,
+    this.expiration,
+  });
+
+  final String accessKeyId;
+  final String secretAccessKey;
+  final String sessionToken;
+
+  /// متى تتوقّف عن العمل. `null` حين يغفلها الخادم — تُعامَل بـ«جدِّدها عند
+  /// الاستعمال التالي» لا بـ«لا تنتهي».
+  final DateTime? expiration;
+
+  bool get isComplete =>
+      accessKeyId.isNotEmpty &&
+      secretAccessKey.isNotEmpty &&
+      sessionToken.isNotEmpty;
+
+  factory ReverifyCredentials.fromJson(Map<String, dynamic> json) =>
+      ReverifyCredentials(
+        accessKeyId: (json['accessKeyId'] ?? '').toString(),
+        secretAccessKey: (json['secretAccessKey'] ?? '').toString(),
+        sessionToken: (json['sessionToken'] ?? '').toString(),
+        expiration: DateTime.tryParse((json['expiration'] ?? '').toString()),
+      );
+
+  /// الشكل الذي تتوقّعه قناة `trydos_wallet/face_liveness` من الجانب الأصلي.
+  /// أسماء المفاتيح جزء من عقد القناة — لا تُغيَّر من طرف واحد.
+  Map<String, dynamic> toChannelMap() => {
+    'accessKeyId': accessKeyId,
+    'secretAccessKey': secretAccessKey,
+    'sessionToken': sessionToken,
+    if (expiration != null) 'expiration': expiration!.toUtc().toIso8601String(),
+  };
+}
+
 /// استجابة `POST /api/kyc/reverify/verify` (التحقّق بالوجه — step-up).
 /// المسار أحادي الإطار: نرسل `liveFaceImageData` ونتلقّى الحالة + `stepToken`
 /// عند النجاح ليُحمَل على إكمال إعادة التعيين (complete).
@@ -211,6 +280,7 @@ class ReverifyVerifyResponse {
     this.stepToken,
     this.faceMatchScore,
     this.livenessConfidence,
+    this.livenessStatus,
   });
 
   /// "passed" | "failed" | "error".
@@ -229,6 +299,11 @@ class ReverifyVerifyResponse {
   final String? stepToken;
   final num? faceMatchScore;
   final num? livenessConfidence;
+
+  /// حالة كشف الحياة المرافقة لـ `LIVENESS_FAILED` — دليل التكامل §10.4 ينصّ
+  /// على أن هذا الرمز يأتي ومعه `livenessStatus` و`confidence`. تشخيصي فقط:
+  /// القرار يبقى على `code`/`reason`، لكن حفظه يجعل سبب الرفض مقروءًا في اللوج.
+  final String? livenessStatus;
 
   bool get isPassed => status.toLowerCase() == 'passed';
 
@@ -254,6 +329,10 @@ class ReverifyVerifyResponse {
         message: json['message'] as String?,
         stepToken: json['stepToken'] as String?,
         faceMatchScore: json['faceMatchScore'] as num?,
-        livenessConfidence: json['livenessConfidence'] as num?,
+        // §10.4: مع `LIVENESS_FAILED` تصل الثقة باسم `confidence` لا
+        // `livenessConfidence` — نقبل الاسمين فلا تضيع القيمة في حالة الفشل.
+        livenessConfidence:
+            json['livenessConfidence'] as num? ?? json['confidence'] as num?,
+        livenessStatus: json['livenessStatus'] as String?,
       );
 }
